@@ -47,6 +47,7 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background
 header.top .gut{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px 10px}
 .brand{font-family:var(--font-display);font-weight:800;font-size:21px;letter-spacing:-.015em}
 .brand b{color:var(--in);font-weight:800}
+.brand .ver{display:block;font-family:var(--font-body);font-size:11px;font-weight:600;letter-spacing:0;color:var(--muted);line-height:1.3;margin-top:2px}
 .brand .sub{display:block;font-family:var(--font-body);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);line-height:1.2}
 .cur{display:inline-flex;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:3px;gap:2px}
 .cur span{min-width:34px;height:30px;border-radius:999px;display:grid;place-items:center;font-weight:800;font-size:16px;color:var(--muted)}
@@ -175,7 +176,7 @@ select{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 </head>
 <body>
 <header class="top"><div class="gut">
-  <div class="row"><div class="brand"><span class="sub">Ant &amp; Jules'</span>Baht <b>to Reality</b></div><button class="cur" id="curBtn" data-act="disp" aria-label="Show amounts in pounds or baht"><span data-c="THB">฿</span><span data-c="GBP">£</span></button></div>
+  <div class="row"><div class="brand"><span class="sub">Ant &amp; Jules'</span>Baht <b>to Reality</b><span class="ver num" data-ver></span></div><button class="cur" id="curBtn" data-act="disp" aria-label="Show amounts in pounds or baht"><span data-c="THB">฿</span><span data-c="GBP">£</span></button></div>
   <button class="chip" data-act="tab" data-tab="settings"><span class="sync" id="syncDot"></span><span id="whoName">Who?</span></button>
 </div></header>
 <main class="gut" id="view"></main>
@@ -191,7 +192,8 @@ select{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 <script src="config.js"></script>
 <script>
 /* ---------- version: bump this on every change so phones pick up the update ---------- */
-const APP_VERSION = '2026-11-19.9';
+const APP_VERSION = '2026-12-07.1';
+document.querySelectorAll('[data-ver]').forEach(e => e.textContent = 'Version ' + APP_VERSION);
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -405,7 +407,7 @@ function viewMonth(){
   return `${syncNote()}
   <div class="mhead"><button class="btn ghost" data-act="month" data-d="-1" aria-label="Previous month">‹</button><h2>${monthName(m)}</h2><button class="btn ghost" data-act="month" data-d="1" aria-label="Next month">›</button></div>
   ${topUpBanner(m)}
-  ${s.fromSheet ? `<p class="note">Jules's lines come from the Google Sheet and update daily.</p>` : ''}
+  ${s.fromSheet ? `<p class="note">Jules's lines for this month came from the Google Sheet.</p>` : ''}
   ${!s.hasFixed && !s.fromSheet && m >= mkey(new Date()) && (S.cfg?.fixed||[]).length ? `<div class="banner"><div class="t"><b>Fixed items not added yet</b><p class="small">Rent, car, cleaning, salary and house money for ${monthStart(m).toLocaleDateString('en-GB',{month:'long'})}.</p></div><button class="btn primary" data-act="applyfixed">Add them</button></div>` : ''}
   <section class="left ${left<0?'neg':''}"><p class="eyebrow">Left over</p><span class="v">${money(left)}</span><span class="small num muted">${alt(left)} · ${cf ? `${money(cf)} carried over + ` : 'from '}${money(s.inc)} in</span>
     ${cf ? `<span class="small num muted">${monthStart(m).toLocaleDateString('en-GB',{month:'long'})} on its own: ${money(s.inc - s.out)}</span>` : ''}</section>
@@ -603,7 +605,7 @@ function viewSettings(){
     <p class="note num">≈ ${thb(num(d.fun_budget_thb))} at today's rate. Shown on the Enjoy tab. Tick <b>Fun</b> on the categories below that count; the rest are essentials.</p></section>
   <section class="card"><h3>Spending categories</h3>${catRows('spend')}<button class="btn" data-act="catadd" data-k="spend">+ Add category</button>
     <h3 style="margin-top:6px">Money-in categories</h3>${catRows('income')}<button class="btn" data-act="catadd" data-k="income">+ Add category</button></section>
-  <section class="card"><h3>Fixed monthly items</h3><p class="note">Added to a month with one tap on the Month screen.</p><div>${fx}</div><button class="btn" data-act="fxadd">+ Add fixed item</button></section>
+  <section class="card"><h3>Fixed monthly items</h3><p class="note">Added automatically on the 1st of each month.</p><div>${fx}</div><button class="btn" data-act="fxadd">+ Add fixed item</button></section>
   <button class="btn primary big full" data-act="savesettings">Save settings</button>
   <div class="savebar" id="saveBar" ${S.setDirty ? '' : 'hidden'}><div class="in"><span class="grow small"><b>Unsaved changes</b><br><span class="muted">Saved automatically when you leave Settings</span></span><button class="btn primary" data-act="savesettings">Save now</button></div></div>
   ${installCard()}
