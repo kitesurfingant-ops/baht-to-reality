@@ -192,7 +192,7 @@ select{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 <script src="config.js"></script>
 <script>
 /* ---------- version: bump this on every change so phones pick up the update ---------- */
-const APP_VERSION = '2026-12-15.1';
+const APP_VERSION = '2026-12-15.2';
 document.querySelectorAll('[data-ver]').forEach(e => e.textContent = 'Version ' + APP_VERSION);
 
 /* ---------- helpers ---------- */
@@ -440,6 +440,7 @@ const inThb = a => a.balance == null ? 0 : a.currency === 'GBP' ? num(a.balance)
 // still hold that money, so the whole fixed spend is treated as set aside until the balances are updated after the 1st.
 const BILL_DAY = 1;
 const fixedOut = () => (S.cfg?.fixed || []).filter(f => f.kind === 'spend' && f.active !== false && num(f.amount_thb) > 0);
+const fixedIn = () => (S.cfg?.fixed || []).filter(f => f.kind === 'income' && f.active !== false && num(f.amount_thb) > 0);
 function billsHeld(list){
   const sets = list.filter(a => a.balance != null && a.set_at).map(a => new Date(a.set_at));
   if (!sets.length) return null;
@@ -452,14 +453,15 @@ function accountsCard(){
   const list = S.accounts || []; if (!list.length) return '';
   const tot = list.reduce((t, a) => t + inThb(a), 0);
   const bh = billsHeld(list), held = bh ? bh.thb : 0, avail = tot - held;
+  const ins = fixedIn(), inAmt = ins.reduce((t, f) => t + num(f.amount_thb), 0);   // fixed money in on the 1st (salary, transfers) — shown for info, not counted in Available
   const dueTxt = bh ? bh.due.toLocaleDateString('en-GB',{day:'numeric', month:'short'}) : '';
   const sub = a => a.balance == null ? 'No balance yet' : `${esc(NAMES[a.set_by] || a.set_by || '')} · ${when(a.set_at)}`;
   const when = t => t ? new Date(t).toLocaleDateString('en-GB',{day:'numeric', month:'short'}) : '';
   return `<section class="card"><div class="mhead"><h3>Accounts</h3><span class="num" style="font-weight:700">${money(tot)}</span></div>
     <p class="note" style="margin-top:-6px">Tap an account to update its balance.</p>
     <div class="list">${list.map(a => `<button class="ent" data-act="acct" data-id="${a.id}"><span class="who joint">${esc(a.name[0] || '·')}</span><span class="t"><b>${esc(a.name)}</b><span class="small muted">${sub(a)}</span></span><span class="a">${a.balance == null ? '–' : a.currency === 'GBP' ? gbp2(a.balance) : thb(a.balance)}</span></button>`).join('')}</div>
-    ${held ? `<div class="calc" style="margin-top:4px"><span>In the accounts</span><span>${money(tot)}</span><span>Fixed bills due ${dueTxt}</span><span>− ${money(held)}</span><span class="tot">Available</span><span class="tot" style="color:${avail<0?'var(--out)':'var(--in)'}">${money(avail)}</span></div>` : ''}
-    <p class="note num">${held ? `Available ${money(avail)}. Set aside: ${bh ? bh.items.map(f => `${esc(f.item)} ${money(f.amount_thb)}`).join(', ') : ''}. Update the balances after the 1st once they've gone out.` : `Total ${money(tot)}.`} £ balances converted at today's rate.</p></section>`;
+    ${held ? `<div class="calc" style="margin-top:4px"><span>In the accounts</span><span>${money(tot)}</span><span>Fixed bills due ${dueTxt}</span><span>− ${money(held)}</span><span class="tot">Available</span><span class="tot" style="color:${avail<0?'var(--out)':'var(--in)'}">${money(avail)}</span>${inAmt ? `<span>Fixed money in ${dueTxt}</span><span style="color:var(--in)">+ ${money(inAmt)}</span><span>Available after the 1st</span><span>${money(avail + inAmt)}</span>` : ''}</div>` : ''}
+    <p class="note num">${held ? `Available ${money(avail)}. Set aside: ${bh ? bh.items.map(f => `${esc(f.item)} ${money(f.amount_thb)}`).join(', ') : ''}.${inAmt ? ` Coming in: ${ins.map(f => `${esc(f.item)} ${money(f.amount_thb)}`).join(', ')}.` : ''} Update the balances after the 1st once they've gone out.` : `Total ${money(tot)}.`} £ balances converted at today's rate.</p></section>`;
 }
 function acctSheet(){
   const a = S.sheet.acct;
