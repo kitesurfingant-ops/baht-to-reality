@@ -192,7 +192,7 @@ select{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 <script src="config.js"></script>
 <script>
 /* ---------- version: bump this on every change so phones pick up the update ---------- */
-const APP_VERSION = '2026-12-15.3';
+const APP_VERSION = '2026-12-15.4';
 document.querySelectorAll('[data-ver]').forEach(e => e.textContent = 'Version ' + APP_VERSION);
 
 /* ---------- helpers ---------- */
@@ -398,8 +398,11 @@ async function saveDraft(){
 
 /* ----- Month ----- */
 function viewMonth(){
-  const m = S.month, s = sums(m), p = sums(addMonths(m,-1)), cf = carryInto(m), left = cf + s.inc - s.out, r = rate();
+  const m = S.month, s = sums(m), p = sums(addMonths(m,-1)), cf = carryInto(m), r = rate();
   const isNow = m === mkey(new Date()); const dayN = isNow ? new Date().getDate() : daysIn(m);
+  const fb = isNow ? fromBalances() : null;   // this month: work from the bank balances; past months: the old carry-over sum
+  const left = fb ? fb.left : cf + s.inc - s.out;
+  const fbDay = fb ? fb.last.toLocaleDateString('en-GB',{day:'numeric', month:'short'}) : '';
   const catList = [...new Set([...cats('spend'), ...Object.keys(s.byCat)])].map(c => [c, s.byCat[c] || 0]).filter(x => x[1] > 0).sort((a,b) => b[1]-a[1]);
   const max = Math.max(1, ...catList.map(x => x[1]));
   const diff = s.out - p.out;
@@ -409,8 +412,9 @@ function viewMonth(){
   ${topUpBanner(m)}
   ${s.fromSheet ? `<p class="note">Jules's lines for this month came from the Google Sheet.</p>` : ''}
   ${!s.hasFixed && !s.fromSheet && m >= mkey(new Date()) && (S.cfg?.fixed||[]).length ? `<div class="banner"><div class="t"><b>Fixed items not added yet</b><p class="small">Rent, car, cleaning, salary and house money for ${monthStart(m).toLocaleDateString('en-GB',{month:'long'})}.</p></div><button class="btn primary" data-act="applyfixed">Add them</button></div>` : ''}
-  <section class="left ${left<0?'neg':''}"><p class="eyebrow">Left over</p><span class="v">${money(left)}</span><span class="small num muted">${alt(left)} · ${cf ? `${money(cf)} carried over + ` : 'from '}${money(s.inc)} in</span>
-    ${cf ? `<span class="small num muted">${monthStart(m).toLocaleDateString('en-GB',{month:'long'})} on its own: ${money(s.inc - s.out)}</span>` : ''}</section>
+  <section class="left ${left<0?'neg':''}"><p class="eyebrow">${fb ? 'Left to spend' : 'Left over'}</p><span class="v">${money(left)}</span>${fb ? `<span class="small num muted">${alt(left)} · bank ${money(fb.tot)} (${fbDay})${fb.held ? ` − bills ${money(fb.held)}` : ''}${fb.inc ? ` + ${money(fb.inc)} in` : ''} − ${money(fb.out)} spent since</span>
+    <span class="small muted">Update the account balances weekly to keep this accurate.</span>` : `<span class="small num muted">${alt(left)} · ${cf ? `${money(cf)} carried over + ` : 'from '}${money(s.inc)} in</span>`}
+    ${!fb && cf ? `<span class="small num muted">${monthStart(m).toLocaleDateString('en-GB',{month:'long'})} on its own: ${money(s.inc - s.out)}</span>` : ''}</section>
   <div class="tiles">
     <div class="tile i"><span class="eyebrow">Money in</span><span class="v">${money(s.inc)}</span><span class="small muted num">${alt(s.inc)}</span></div>
     <div class="tile o"><span class="eyebrow">Spent</span><span class="v">${money(s.out)}</span><span class="small muted num">${alt(s.out)}</span></div>
@@ -448,6 +452,17 @@ function billsHeld(list){
   if (due <= last) due.setMonth(due.getMonth() + 1);       // next bill day after the balances were last updated
   const items = fixedOut(), thbAmt = items.reduce((t, f) => t + num(f.amount_thb), 0);
   return thbAmt > 0 ? {thb: thbAmt, due, items} : null;
+}
+// Left over (current month) = latest bank balances − fixed bills still to go out + money in logged since − day-to-day spends logged since.
+// "Since" = after the most recent balance update. Fixed spends are skipped because the bills set-aside already covers them.
+function fromBalances(){
+  const list = (S.accounts || []).filter(a => a.balance != null && a.set_at); if (!list.length) return null;
+  const tot = list.reduce((t, a) => t + inThb(a), 0), bh = billsHeld(list), held = bh ? bh.thb : 0;
+  const last = new Date(Math.max(...list.map(a => new Date(a.set_at)))), lastDay = dkey(last);
+  const after = r => r.entry_date > lastDay || (r.entry_date === lastDay && r.created_at && new Date(r.created_at) > last);
+  let inc = 0, out = 0;
+  Object.values(S.entries).flat().filter(after).forEach(r => { const a = num(r.amount_thb); if (r.kind === 'income') inc += a; else if (!r.is_fixed) out += a; });
+  return {tot, held, inc, out, left: tot - held + inc - out, last};
 }
 function accountsCard(){
   const list = S.accounts || []; if (!list.length) return '';
