@@ -167,6 +167,16 @@ select{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 .fun .mood{font-family:var(--font-display);font-weight:700;font-size:18px}
 .fun .track{background:var(--surface);height:12px} .fun .track i{background:var(--gold)} .fun.low .track i{background:var(--out)}
 .track.g i{background:var(--gold)}
+.fun .track{position:relative;overflow:visible} .fun .track i{position:relative;z-index:1}
+.fun .pmark{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink,#1b2a2a);z-index:2}
+.fun .plabel{position:absolute;top:16px;transform:translateX(-50%);font-size:11px;font-weight:700;white-space:nowrap;opacity:.7}
+.fun.p-under{background:var(--in-soft)} .fun.p-under .v{color:var(--in)} .fun.p-under .track i{background:var(--in)}
+.fun.p-over{background:var(--out-soft)} .fun.p-over .v{color:var(--out)} .fun.p-over .track i{background:var(--out)}
+.pace{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:14px}
+.pace span{text-align:center;padding:8px 4px;border-radius:12px;background:var(--surface);font-size:13px;font-weight:600;opacity:.45;line-height:1.25}
+.pace span em{display:block;font-style:normal;font-size:22px}
+.pace span.on{opacity:1;box-shadow:0 0 0 2px currentColor;transform:scale(1.04)}
+.pace .pu{color:var(--in)} .pace .po{color:var(--gold)} .pace .px{color:var(--out)}
 .funtag{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:0 12px;height:44px;font-weight:700;font-size:14px;color:var(--muted)}
 .funtag[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:#fff}
 .calc{display:grid;grid-template-columns:1fr auto;gap:6px 0;font-size:15px;font-variant-numeric:tabular-nums}
@@ -192,7 +202,7 @@ select{padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns=
 <script src="config.js"></script>
 <script>
 /* ---------- version: bump this on every change so phones pick up the update ---------- */
-const APP_VERSION = '2026-12-15.6';
+const APP_VERSION = '2026-12-15.7';
 document.querySelectorAll('[data-ver]').forEach(e => e.textContent = 'Version ' + APP_VERSION);
 
 /* ---------- helpers ---------- */
@@ -534,14 +544,26 @@ function viewEnjoy(){
   const low = left <= 0 || used > 0.85;
   const mood = past ? (left >= 0 ? `Came in ${money(left)} under` : `Went ${money(-left)} over`)
     : budLeft < 0 ? 'Over budget – reel it in' : left <= 0 ? 'Top up first, then enjoy it' : short > 0 ? 'Top up to unlock the rest' : used > 0.85 ? 'Easy does it' : used < 0.5 && (!isNow || new Date().getDate() > 10) ? 'Plenty in the pot – go and enjoy it' : 'On track – enjoy yourselves';
+  // Pace: fun spent vs where you'd be if the pot were spread evenly over the month (±5% counts as on pace)
+  const future = m > nowM, frac = past ? 1 : isNow ? new Date().getDate() / daysIn(m) : 0;
+  const expect = pot * frac, pdiff = s.fun - expect, band = pot * 0.05;
+  const pace = future ? '' : pdiff > band ? 'over' : pdiff < -band ? 'under' : 'on';
+  const pick = a => a[new Date().getDate() % a.length];
+  const paceLine = pace === 'under' ? (past ? `🐢 Finished ${money(-pdiff)} under budget – nicely done` : `🐢 ${money(-pdiff)} under pace – ` + pick(['treat yourselves!', 'go and have some fun!', 'a dive trip is calling…', 'dinner out, anyone?']))
+    : pace === 'over' ? (past ? `🔥 Finished ${money(pdiff)} over budget` : `🔥 ${money(pdiff)} over pace – ` + pick(['easy, tiger', 'time for a quiet night in', 'pool and a cheap beer?', 'reel it in a bit']))
+    : pace === 'on' ? (past ? '🎯 Spent right on budget – perfect' : '🎯 Bang on pace – ' + pick(['keep it rolling', 'nailing it', 'living the dream, on budget'])) : '';
+  const paceTxt = pace && !past ? `<span class="small num muted">By today you'd normally have spent ${money(expect)} (${alt(expect)}). You've spent ${money(s.fun)}.</span>` : '';
   const catList = fc.map(c => [c, s.byCat[c] || 0]).sort((a,b) => b[1]-a[1]);
   return `${syncNote()}${nav}
-  <section class="fun ${low?'low':''}"><p class="eyebrow">${past ? 'Fun money left at month end' : 'Left to enjoy'}</p>
+  <section class="fun ${pace ? 'p-'+pace : low?'low':''}"><p class="eyebrow">${past ? 'Fun money left at month end' : 'Left to enjoy'}</p>
     <span class="v">${money(left)}</span>
     <span class="small num muted">${alt(left)} · ${money(s.fun)} of ${money(pot)} fun pot used${cf > 0 ? ` (${money(bud)} budget + ${money(cf)} carried over)` : ''}</span>
     ${short > 0 && !past ? `<span class="small num"><b>Budget left ${money(budLeft)}</b>, but only ${money(Math.max(0,cash))} is actually in. Put in <b>${money(short)}</b> (${alt(short)}) to unlock the rest.</span>` : ''}
-    <div class="track"><i style="width:${Math.min(100, used*100).toFixed(1)}%"></i></div>
-    <span class="mood">${mood}</span></section>
+    <div class="track"><i style="width:${Math.min(100, used*100).toFixed(1)}%"></i>${isNow ? `<b class="pmark" style="left:${Math.min(100, frac*100).toFixed(1)}%"></b><span class="plabel" style="left:${Math.min(100, frac*100).toFixed(1)}%">today</span>` : ''}</div>
+    <span class="mood" style="${isNow ? 'margin-top:14px' : ''}">${paceLine || mood}</span>
+    ${paceTxt}
+    ${pace ? `<div class="pace"><span class="pu ${pace==='under'?'on':''}"><em>🐢</em>Under</span><span class="po ${pace==='on'?'on':''}"><em>🎯</em>On pace</span><span class="px ${pace==='over'?'on':''}"><em>🔥</em>Over</span></div>` : ''}
+    ${pace && budLeft < 0 ? `<span class="small"><b>Over the whole pot by ${money(-budLeft)}.</b></span>` : ''}</section>
   <div class="tiles">
     <div class="tile"><span class="eyebrow">Per day left</span><span class="v">${daysLeft && left > 0 ? money(left/daysLeft) : '–'}</span><span class="small muted num">${daysLeft && left > 0 ? `${alt(left/daysLeft)} · ${daysLeft} day${daysLeft>1?'s':''} to go` : past ? 'month finished' : 'nothing left this month'}</span></div>
     <div class="tile"><span class="eyebrow">Fun budget</span><span class="v">${money(bud)}</span><span class="small muted num">${alt(bud)} a month</span></div>
